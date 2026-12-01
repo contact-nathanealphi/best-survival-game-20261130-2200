@@ -73,11 +73,11 @@ export const WOLF = {
 };
 
 export const WORLD_GEN = {
-  pines: 30,
-  rocks: 15,
-  berryBushes: 13,
-  fiberShrubs: 15,
-  clearingRadius: 170,
+  pines: 46,
+  rocks: 22,
+  berryBushes: 18,
+  fiberShrubs: 20,
+  clearingRadius: 125,
 };
 
 export const WEATHER = {
@@ -91,8 +91,9 @@ export const PALETTE = {
   skyDusk: ['#e8875a', '#7a4a72'],
   skyNight: ['#0b1026', '#1c2547'],
   skyDawn: ['#f2b880', '#c98bb0'],
-  groundDay: '#5d8a4a',
-  groundNight: '#2c4630',
+  groundDay: '#63914e',
+  groundNight: '#33482f',
+  groundDawn: '#6d9455',
   mossLight: '#7fae62',
   mossDark: '#4a7038',
   dirt: '#8a6b46',
@@ -106,7 +107,8 @@ export const PALETTE = {
   playerCloak: '#b8452e',
   playerHood: '#7e2f1e',
   playerSkin: '#e8c39a',
-  wolf: '#23202e',
+  wolf: '#2e2a3f',
+  wolfRim: '#8d7fb8',
   wolfEye: '#ffd166',
   fireCore: '#ffd166',
   fireMid: '#f4842c',

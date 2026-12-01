@@ -66,11 +66,14 @@ lit fire. Rain sometimes falls and makes fires burn a little faster.
 Four real renders of the game's own code, staged by the autopilot in
 `game/src/shots.js` from seed 7 (`node tools/shots.mjs 7`):
 
-1. `1-day.jpg` — day 1: Wren chopping a pine by a lit campfire, a Duskmaw
-   at the treeline, full HUD.
-2. `2-night.jpg` — night: firelight, torch, two Duskmaws closing in.
-3. `3-craft.jpg` — dusk: the crafting list open over a full pack.
-4. `4-dawn.jpg` — dawn of day 2: the fire still burning, a meal cooked.
+1. `1-day.jpg` — day 1: Wren fells a pine beside her lit campfire and a
+   raised palisade, wood in the air, a Duskmaw at the treeline, full HUD.
+2. `2-night.jpg` — night: warm firelight, torch in hand, two Duskmaws at
+   the light's edge, one already nicked by the hatchet.
+3. `3-craft.jpg` — dusk: the crafting list open beside the built camp,
+   each recipe marked ready or short of materials.
+4. `4-dawn.jpg` — first light: rose-gold dawn, fog lifting, a meal just
+   cooked on the still-burning fire.
 
 ## Originality
 

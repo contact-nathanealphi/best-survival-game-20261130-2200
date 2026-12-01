@@ -224,6 +224,8 @@ export function createWorld(random) {
       const wx = clamp(p.x + p.face * 52, 40, FIELD.width - 40);
       const wy = p.y;
       state.walls.push({ x: wx, y: wy, health: 3 });
+      burst(wx, wy - 10, '#d9b380', 12, 80);
+      addFloater(wx, wy - 52, 'Palisade raised!', '#d9b380');
       say('Palisade raised — it blocks a Duskmaw charge.');
     }
     state.crafted += 1;
@@ -337,7 +339,8 @@ export function createWorld(random) {
     for (const r of state.resources) {
       if (distance(r.x, r.y, best.x, best.y) < 4) {
         r.hitsLeft -= 1;
-        burst(r.x, r.y - 10, '#d9b380', 6, 70);
+        const chipColor = r.kind === 'pine' ? '#a9804f' : r.kind === 'rock' ? '#9aa0a8' : r.kind === 'berryBush' ? '#c94f6d' : '#c9b458';
+        burst(r.x, r.y - 14, chipColor, 9, 90);
         if (r.hitsLeft <= 0) {
           const give = GATHER[r.kind].give;
           for (const [k, v] of Object.entries(give)) state.inv[k] += v;
