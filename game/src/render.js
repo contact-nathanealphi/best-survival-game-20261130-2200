@@ -340,12 +340,16 @@ export function createRenderer(canvas) {
     ctx.fillStyle = PALETTE.wolfEye;
     ctx.beginPath(); ctx.arc(w.x + 33, y - 12, 3.8, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(w.x + 41, y - 12, 3.8, 0, Math.PI * 2); ctx.fill();
-    // Health pips on a dark plate so they survive the night overlay.
-    ctx.fillStyle = 'rgba(10, 10, 18, 0.75)';
-    ctx.fillRect(w.x - 17, y - 50, 38, 11);
+    // Health pips on a wide dark plate with a pale edge, big enough to
+    // read at contact-sheet size, not only at full resolution.
+    ctx.fillStyle = 'rgba(10, 10, 18, 0.82)';
+    ctx.fillRect(w.x - 30, y - 58, 62, 15);
+    ctx.strokeStyle = 'rgba(245, 234, 210, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(w.x - 30, y - 58, 62, 15);
     for (let i = 0; i < 3; i += 1) {
       ctx.fillStyle = i < w.health ? '#ff6b5e' : 'rgba(255,255,255,0.3)';
-      ctx.fillRect(w.x - 14 + i * 12, y - 47, 9, 5);
+      ctx.fillRect(w.x - 26 + i * 19, y - 54, 15, 7);
     }
   }
 
@@ -610,12 +614,15 @@ export function createRenderer(canvas) {
     ctx.fillText('WREN · HEARTH-KEEPER', 28, 38);
     bar(28, 48, 276, 18, p.health / PLAYER.maxHealth, PALETTE.barHealth, '♥ HEALTH', `${Math.ceil(p.health)}`);
     bar(28, 74, 276, 18, p.hunger / 100, PALETTE.barHunger, '◐ HUNGER', `${Math.ceil(p.hunger)}`);
-    // Top-centre: day and the sun/moon dial.
+    // Top-centre: day and the sun/moon dial. Dawn already belongs to the
+    // next day — the night is survived and the new day has begun — so the
+    // label counts it as such instead of lagging one behind.
+    const displayDay = state.phase === 'dawn' ? state.day + 1 : state.day;
     panel(VIEW_W / 2 - 130, 14, 260, 66);
     ctx.fillStyle = PALETTE.text;
     ctx.font = `bold 21px ${FONT}`;
     ctx.textAlign = 'center';
-    ctx.fillText(`DAY ${state.day} OF 6`, VIEW_W / 2, 38);
+    ctx.fillText(`DAY ${displayDay} OF 6`, VIEW_W / 2, 38);
     ctx.font = `15px ${FONT}`;
     ctx.fillStyle = PALETTE.muted;
     const phaseName = state.phase === 'day' ? '☀ Day — gather & build' : state.phase === 'dusk' ? '◐ Dusk — light the fire' : state.phase === 'night' ? '☾ Night — Duskmaws hunt' : '☀ Dawn — you survived the night';
@@ -644,7 +651,7 @@ export function createRenderer(canvas) {
     ctx.font = `bold 19px ${FONT}`;
     ctx.fillText('SCORE', VIEW_W - 254, 38);
     ctx.font = `bold 26px ${FONT}`;
-    const score = (state.day - 1) * 100 + state.wolvesFended * WOLF.fendedPoints + state.gathered * 5;
+    const score = (displayDay - 1) * 100 + state.wolvesFended * WOLF.fendedPoints + state.gathered * 5;
     ctx.fillText(String(score), VIEW_W - 254, 68);
     ctx.font = `14px ${FONT}`;
     ctx.fillStyle = PALETTE.muted;
@@ -752,15 +759,18 @@ export function createRenderer(canvas) {
     // right of centre so Wren and the fire stay in the frame beside it, and
     // every line is kept inside its border.
     if (state.showCraft) {
-      const px = VIEW_W / 2 + 24;
-      const py = 138;
-      const pw = 576;
-      const ph = 348;
+      // A compact panel hugging the right edge — about a third of the
+      // frame — so Wren, the fire and the palisade stay fully visible
+      // beside the list that describes them.
+      const pw = 448;
+      const px = VIEW_W - pw - 16;
+      const py = 132;
+      const ph = 356;
       panel(px, py, pw, ph);
       ctx.fillStyle = PALETTE.text;
-      ctx.font = `bold 21px ${FONT}`;
+      ctx.font = `bold 19px ${FONT}`;
       ctx.textAlign = 'center';
-      ctx.fillText('CRAFTING — WHAT WREN CAN BUILD', px + pw / 2, py + 34);
+      ctx.fillText('CRAFTING — WHAT WREN CAN BUILD', px + pw / 2, py + 32);
       ctx.textAlign = 'left';
       const afford = (cost) => Object.entries(cost).every(([k, v]) => state.inv[k] >= v);
       const missing = (cost) => Object.entries(cost)
@@ -823,26 +833,30 @@ export function createRenderer(canvas) {
         { kind: 'feed', name: 'E · Feed the fire', cost: { wood: 1 }, costText: '1 wood', desc: '+40 seconds of campfire burn.' },
       ];
       rows.forEach((r, i) => {
-        const y = py + 76 + i * 52;
-        drawRecipeIcon(r.kind, px + 30, y - 6);
+        const y = py + 74 + i * 54;
+        drawRecipeIcon(r.kind, px + 28, y - 4);
         ctx.fillStyle = PALETTE.text;
-        ctx.font = `bold 17px ${FONT}`;
-        ctx.fillText(r.name, px + 56, y);
-        ctx.fillStyle = PALETTE.muted;
-        ctx.font = `14px ${FONT}`;
-        ctx.fillText(r.costText, px + 56, y + 19);
-        ctx.fillStyle = PALETTE.text;
-        ctx.font = `15px ${FONT}`;
-        ctx.fillText(r.desc, px + 268, y);
+        ctx.font = `bold 16px ${FONT}`;
+        ctx.fillText(r.name, px + 54, y);
+        // Readiness sits on the name line, right-aligned, so the cost and
+        // description each get a full-width line of their own below.
+        ctx.textAlign = 'right';
         if (afford(r.cost)) {
           ctx.fillStyle = PALETTE.good;
           ctx.font = `bold 14px ${FONT}`;
-          ctx.fillText('✓ ready', px + 268, y + 19);
+          ctx.fillText('✓ ready', px + pw - 16, y);
         } else {
           ctx.fillStyle = PALETTE.danger;
           ctx.font = `bold 14px ${FONT}`;
-          ctx.fillText(`need ${missing(r.cost)} more`, px + 268, y + 19);
+          ctx.fillText(`need ${missing(r.cost)} more`, px + pw - 16, y);
         }
+        ctx.textAlign = 'left';
+        ctx.fillStyle = PALETTE.muted;
+        ctx.font = `13px ${FONT}`;
+        ctx.fillText(r.costText, px + 54, y + 18);
+        ctx.fillStyle = PALETTE.text;
+        ctx.font = `14px ${FONT}`;
+        ctx.fillText(r.desc, px + 54, y + 36);
       });
       ctx.fillStyle = PALETTE.muted;
       ctx.font = `14px ${FONT}`;
@@ -1030,21 +1044,58 @@ export function createRenderer(canvas) {
     drawNight(state, camX, camY);
     drawPhaseTint(state);
 
-    // A Duskmaw's eyes shine through the dark, so the threat reads even
-    // when the beast itself is out of the firelight.
+    // A Duskmaw's moonlit silhouette shines through the dark, so the whole
+    // beast — body, ears, tail, health pips, glowing eyes — reads even
+    // when it stands far outside the firelight. The shape is repainted
+    // over the night overlay in pale violet, dimmer than firelight but
+    // never invisible.
     if (darkness(state.phase, state.clock) > 0.3) {
       for (const w of state.wolves) {
         const sx = w.x - camX;
-        const sy = w.y - camY - 12 + Math.sin(w.phase) * 2.5;
-        if (sx < -20 || sx > VIEW_W + 20 || sy < -20 || sy > VIEW_H + 20) continue;
-        const halo = ctx.createRadialGradient(sx + 37, sy, 1, sx + 37, sy, 16);
-        halo.addColorStop(0, 'rgba(255, 209, 102, 0.45)');
+        const sy = w.y - camY + Math.sin(w.phase) * 2.5;
+        if (sx < -70 || sx > VIEW_W + 70 || sy < -80 || sy > VIEW_H + 40) continue;
+        // Faint moonlit ground pool so the beast stands on something.
+        const pool = ctx.createRadialGradient(sx, sy + 12, 4, sx, sy + 12, 58);
+        pool.addColorStop(0, 'rgba(141, 127, 184, 0.20)');
+        pool.addColorStop(1, 'rgba(141, 127, 184, 0)');
+        ctx.fillStyle = pool;
+        ctx.beginPath(); ctx.ellipse(sx, sy + 12, 58, 20, 0, 0, Math.PI * 2); ctx.fill();
+        // Body silhouette with a bright rim along the back.
+        ctx.fillStyle = 'rgba(58, 50, 92, 0.88)';
+        ctx.beginPath(); ctx.ellipse(sx, sy, 33, 17, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(sx + 30, sy - 9, 15, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(sx + 21, sy - 20); ctx.lineTo(sx + 25, sy - 35); ctx.lineTo(sx + 31, sy - 20); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(sx + 36, sy - 19); ctx.lineTo(sx + 41, sy - 33); ctx.lineTo(sx + 45, sy - 19); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(sx + 47, sy - 12); ctx.lineTo(sx + 59, sy - 8); ctx.lineTo(sx + 47, sy - 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(sx - 30, sy + 3); ctx.lineTo(sx - 46, sy - 12); ctx.lineTo(sx - 39, sy + 9); ctx.fill();
+        const stride = Math.sin(w.phase) * 4;
+        ctx.fillRect(sx - 22 + stride, sy + 12, 7, 17);
+        ctx.fillRect(sx + 13 - stride, sy + 12, 7, 17);
+        ctx.strokeStyle = 'rgba(190, 175, 235, 0.95)';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(sx, sy - 2, 33, 17, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+        ctx.beginPath(); ctx.arc(sx + 30, sy - 9, 15, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+        // Fangs and glowing eyes with a wider halo.
+        ctx.fillStyle = '#e6e2d0';
+        ctx.beginPath(); ctx.moveTo(sx + 50, sy - 4); ctx.lineTo(sx + 53, sy + 3); ctx.lineTo(sx + 55, sy - 4); ctx.closePath(); ctx.fill();
+        const halo = ctx.createRadialGradient(sx + 37, sy - 12, 1, sx + 37, sy - 12, 24);
+        halo.addColorStop(0, 'rgba(255, 209, 102, 0.55)');
         halo.addColorStop(1, 'rgba(255, 209, 102, 0)');
         ctx.fillStyle = halo;
-        ctx.beginPath(); ctx.arc(sx + 37, sy, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(sx + 37, sy - 12, 24, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = PALETTE.wolfEye;
-        ctx.beginPath(); ctx.arc(sx + 33, sy, 4, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(sx + 41, sy, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(sx + 33, sy - 12, 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(sx + 41, sy - 12, 4.2, 0, Math.PI * 2); ctx.fill();
+        // Health pips repainted on top, same wide plate as in daylight.
+        ctx.fillStyle = 'rgba(10, 10, 18, 0.85)';
+        ctx.fillRect(sx - 30, sy - 58, 62, 15);
+        ctx.strokeStyle = 'rgba(245, 234, 210, 0.6)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(sx - 30, sy - 58, 62, 15);
+        for (let i = 0; i < 3; i += 1) {
+          ctx.fillStyle = i < w.health ? '#ff6b5e' : 'rgba(255,255,255,0.3)';
+          ctx.fillRect(sx - 26 + i * 19, sy - 54, 15, 7);
+        }
       }
     }
 

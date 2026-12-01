@@ -88,13 +88,35 @@ function runUntil(world, sfx, until, maxSeconds) {
  */
 /** Walk Wren to a point in the world, aiming at `aim` the whole way. */
 function walkTo(world, tx, ty, aim) {
+  // A palisade blocks walking outright, so a straight line can pin Wren
+  // against it forever; when she stops making progress, sidestep around.
+  let anchorX = world.state.player.x;
+  let anchorY = world.state.player.y;
+  let sinceAnchor = 0;
+  let detour = 0;
+  let detourSign = 1;
   for (let i = 0; i < 90 / STEP; i += 1) {
     const p = world.state.player;
     const mx = tx - p.x;
     const my = ty - p.y;
     const d = Math.hypot(mx, my);
     if (d < 10) break;
-    world.step(STEP, { x: mx / d, y: my / d }, aim ?? { x: tx, y: ty }, 0, null);
+    sinceAnchor += 1;
+    if (sinceAnchor >= 45) {
+      if (Math.hypot(p.x - anchorX, p.y - anchorY) < 6 && detour <= 0) {
+        detour = 26;
+        detourSign = -detourSign;
+      }
+      anchorX = p.x;
+      anchorY = p.y;
+      sinceAnchor = 0;
+    }
+    let move = { x: mx / d, y: my / d };
+    if (detour > 0) {
+      detour -= 1;
+      move = { x: (-my / d) * detourSign, y: (mx / d) * detourSign };
+    }
+    world.step(STEP, move, aim ?? { x: tx, y: ty }, 0, null);
   }
 }
 
@@ -122,14 +144,26 @@ function nearestPineTo(world, x, y) {
  */
 function openThreatSpot(world) {
   const p = world.state.player;
-  for (let i = 0; i < 16; i += 1) {
-    const a = -0.6 + i * 0.39;
-    const x = Math.min(Math.max(p.x + Math.cos(a) * 275, 70), 2490);
-    const y = Math.min(Math.max(p.y + Math.sin(a) * 200 - 60, 70), 1530);
-    const hidden = world.state.resources.some((r) => r.kind === 'pine' && r.hitsLeft > 0 && Math.hypot(r.x - x, r.y - y) < 85);
+  const camX = Math.min(Math.max(p.x - 640, 0), 2560 - 1280);
+  const camY = Math.min(Math.max(p.y - 360, 0), 1600 - 720);
+  for (let i = 0; i < 24; i += 1) {
+    const a = -0.6 + i * 0.27;
+    const x = Math.min(Math.max(p.x + Math.cos(a) * 290, 70), 2490);
+    const y = Math.min(Math.max(p.y + Math.sin(a) * 205 - 55, 70), 1530);
+    const sx = x - camX;
+    const sy = y - camY;
+    if (sx < 190 || sx > 1090 || sy < 215 || sy > 565) continue;
+    // A pine hides the beast two ways: standing close beside it, or
+    // standing just south of it, where the y-sorted draw paints the
+    // canopy over the wolf. Both are rejected, with room to spare.
+    const hidden = world.state.resources.some((r) => {
+      if (r.kind !== 'pine' || r.hitsLeft <= 0) return false;
+      if (Math.hypot(r.x - x, r.y - y) < 135) return true;
+      return Math.abs(r.x - x) < 85 && r.y > y - 15 && r.y < y + 180;
+    });
     if (!hidden) return { x, y };
   }
-  return { x: p.x + 275, y: p.y - 60 };
+  return { x: p.x + 290, y: p.y - 55 };
 }
 
 /** Raise one palisade through the real crafting rule, facing `toward`. */
@@ -139,6 +173,43 @@ function buildPalisade(world, toward) {
   const p = s.player;
   p.face = toward.x >= p.x ? 1 : -1;
   world.step(STEP, { x: 0, y: 0 }, toward, ACTION_CRAFT_WALL, null);
+}
+
+/**
+ * Fight one Duskmaw off through the real rules: walk to the nearest wolf,
+ * swing until the hatchet drives it off, and stop the moment the fended
+ * counter moves — so a shot can honestly show a wolf already beaten.
+ */
+function fendOneWolf(world) {
+  const s = world.state;
+  const before = s.wolvesFended;
+  // The budget counts simulation steps, not loop turns, so the swing
+  // recovery steps cannot stretch the fight past the night it belongs to.
+  let budget = Math.floor(22 / STEP);
+  const step = (move, aim, actions) => {
+    world.step(STEP, move, aim, actions, null);
+    budget -= 1;
+  };
+  while (budget > 0 && s.wolvesFended === before && s.phase === 'night') {
+    if (s.player.health < 45) break; // Wren is not dying for a screenshot.
+    if (s.wolves.length === 0) { step({ x: 0, y: 0 }, null, 0); continue; }
+    const p = s.player;
+    let wolf = s.wolves[0];
+    let bestD = Infinity;
+    for (const w of s.wolves) {
+      const d = Math.hypot(w.x - p.x, w.y - p.y);
+      if (d < bestD) { bestD = d; wolf = w; }
+    }
+    if (bestD < 58) {
+      step({ x: 0, y: 0 }, { x: wolf.x, y: wolf.y }, ACTION_SWING);
+      for (let k = 0; k < 18 && budget > 0; k += 1) step({ x: 0, y: 0 }, { x: wolf.x, y: wolf.y }, 0);
+    } else {
+      const dx = wolf.x - p.x;
+      const dy = wolf.y - p.y;
+      const len = Math.hypot(dx, dy) || 1;
+      step({ x: dx / len, y: dy / len }, { x: wolf.x, y: wolf.y }, 0);
+    }
+  }
 }
 
 export function stageShot(name, world) {
@@ -193,23 +264,28 @@ export function stageShot(name, world) {
     }
     runUntil(world, null, (s) => s.phase === 'night', 120);
     runUntil(world, null, (s) => s.wolves.length >= 2, 30);
-    // Let the wolves orbit until both are inside the readable part of the
-    // frame, near the firelight's edge, not hidden behind a HUD panel.
-    runUntil(world, null, (s) => s.wolves.length >= 2 && s.wolves.every((w) => {
+    // Wren drives one Duskmaw off with the hatchet for real, so the HUD's
+    // fended counter shows a fight already won, not a promise.
+    fendOneWolf(world);
+    // Stand Wren clear of the flames, front-left of the fire, so the
+    // character and her torch read inside the firelight.
+    const nightFire = world.nearestFire(10000);
+    if (nightFire) walkTo(world, nightFire.x - 78, nightFire.y + 16, { x: nightFire.x + 200, y: nightFire.y - 40 });
+    // Then let the wolves orbit until every one is inside the readable
+    // part of the frame, near the firelight's edge, not behind a panel
+    // or a pine. The wait is short and night-bound: the frame must be
+    // taken while it is still night.
+    runUntil(world, null, (s) => s.phase !== 'night' || (s.wolves.length >= 1 && s.wolves.every((w) => {
       const p = s.player;
       const camX = Math.min(Math.max(p.x - 640, 0), 2560 - 1280);
       const camY = Math.min(Math.max(p.y - 360, 0), 1600 - 720);
       const sx = w.x - camX;
       const sy = w.y - camY;
       const fire = s.fires.find((f) => f.lit);
-      const nearLight = fire ? Math.hypot(w.x - fire.x, w.y - fire.y) < 430 : true;
+      const nearLight = fire ? Math.hypot(w.x - fire.x, w.y - fire.y) < 520 : true;
       const pineClear = !s.resources.some((r) => r.kind === 'pine' && r.hitsLeft > 0 && Math.hypot(r.x - w.x, r.y - w.y) < 55);
       return sx > 150 && sx < 1130 && sy > 190 && sy < 600 && nearLight && pineClear;
-    }), 40);
-    // Stand Wren clear of the flames, front-left of the fire, so the
-    // character and her torch read inside the firelight.
-    const nightFire = world.nearestFire(10000);
-    if (nightFire) walkTo(world, nightFire.x - 78, nightFire.y + 16, { x: nightFire.x + 200, y: nightFire.y - 40 });
+    })), 14);
     const p = world.state.player;
     p.torch = true;
     p.face = 1;
@@ -244,9 +320,14 @@ export function stageShot(name, world) {
   }
   if (name === 'dawn') {
     runUntil(world, null, (s) => s.fires.length > 0, 60);
+    // The night is fought, not just waited out: one Duskmaw driven off
+    // by the hatchet before the light returns.
+    runUntil(world, null, (s) => s.phase === 'night', 120);
+    runUntil(world, null, (s) => s.wolves.length >= 1, 30);
+    fendOneWolf(world);
     // Stop inside the dawn phase itself, late enough that the light has
     // lifted and the last Duskmaw is fleeing, not after plain day.
-    runUntil(world, null, (s) => s.phase === 'dawn' && s.clock >= 146, 220);
+    runUntil(world, null, (s) => s.phase === 'dawn' && s.clock >= 140.8, 220);
     // Keep only the nearest fleeing Duskmaw in the frame.
     const s0 = world.state;
     if (s0.wolves.length > 1) {
