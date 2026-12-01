@@ -343,13 +343,13 @@ export function createRenderer(canvas) {
     // Health pips on a wide dark plate with a pale edge, big enough to
     // read at contact-sheet size, not only at full resolution.
     ctx.fillStyle = 'rgba(10, 10, 18, 0.82)';
-    ctx.fillRect(w.x - 30, y - 58, 62, 15);
+    ctx.fillRect(w.x - 30, y - 54, 62, 15);
     ctx.strokeStyle = 'rgba(245, 234, 210, 0.55)';
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(w.x - 30, y - 58, 62, 15);
+    ctx.strokeRect(w.x - 30, y - 54, 62, 15);
     for (let i = 0; i < 3; i += 1) {
       ctx.fillStyle = i < w.health ? '#ff6b5e' : 'rgba(255,255,255,0.3)';
-      ctx.fillRect(w.x - 26 + i * 19, y - 54, 15, 7);
+      ctx.fillRect(w.x - 26 + i * 19, y - 50, 15, 7);
     }
   }
 
@@ -515,9 +515,9 @@ export function createRenderer(canvas) {
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     };
     for (const f of state.fires) {
-      if (f.lit) warm(f.x - camX, f.y - camY - 8, FIRE.lightRadius, 0.34);
+      if (f.lit) warm(f.x - camX, f.y - camY - 8, FIRE.lightRadius, 0.22);
     }
-    if (p.torch) warm(p.x - camX + p.face * 24, p.y - camY - 20, TORCH_LIGHT, 0.26);
+    if (p.torch) warm(p.x - camX + p.face * 24, p.y - camY - 20, TORCH_LIGHT, 0.17);
     ctx.globalCompositeOperation = 'source-over';
     // Stars prick through the dark while it lasts.
     if (state.phase === 'night' || state.phase === 'dusk') {
@@ -557,14 +557,20 @@ export function createRenderer(canvas) {
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       // Low fog banks drifting through the first light: wide, thin and
-      // soft-edged, layered twice so no hard oval rim shows.
+      // feathered to nothing at the edge, so no oval rim ever shows.
       for (let i = 0; i < 3; i += 1) {
         const fx = ((i * 430 + state.time * 9) % (VIEW_W + 420)) - 210;
         const fy = 170 + i * 150 + Math.sin(state.time * 0.4 + i * 1.7) * 14;
-        for (const [rx, ry, alpha] of [[260, 44, 0.07], [190, 30, 0.09], [120, 19, 0.1]]) {
-          ctx.fillStyle = `rgba(245, 232, 215, ${alpha})`;
-          ctx.beginPath(); ctx.ellipse(fx, fy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-        }
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.scale(1, 0.17);
+        const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 300);
+        g.addColorStop(0, 'rgba(245, 232, 215, 0.16)');
+        g.addColorStop(0.6, 'rgba(245, 232, 215, 0.07)');
+        g.addColorStop(1, 'rgba(245, 232, 215, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(0, 0, 300, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
       }
     } else if (state.phase === 'day') {
       const g = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.42, VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.95);
@@ -1088,13 +1094,13 @@ export function createRenderer(canvas) {
         ctx.beginPath(); ctx.arc(sx + 41, sy - 12, 4.2, 0, Math.PI * 2); ctx.fill();
         // Health pips repainted on top, same wide plate as in daylight.
         ctx.fillStyle = 'rgba(10, 10, 18, 0.85)';
-        ctx.fillRect(sx - 30, sy - 58, 62, 15);
+        ctx.fillRect(sx - 30, sy - 54, 62, 15);
         ctx.strokeStyle = 'rgba(245, 234, 210, 0.6)';
         ctx.lineWidth = 1.5;
-        ctx.strokeRect(sx - 30, sy - 58, 62, 15);
+        ctx.strokeRect(sx - 30, sy - 54, 62, 15);
         for (let i = 0; i < 3; i += 1) {
           ctx.fillStyle = i < w.health ? '#ff6b5e' : 'rgba(255,255,255,0.3)';
-          ctx.fillRect(sx - 26 + i * 19, sy - 54, 15, 7);
+          ctx.fillRect(sx - 26 + i * 19, sy - 50, 15, 7);
         }
       }
     }

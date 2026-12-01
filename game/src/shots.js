@@ -270,7 +270,7 @@ export function stageShot(name, world) {
     // Stand Wren clear of the flames, front-left of the fire, so the
     // character and her torch read inside the firelight.
     const nightFire = world.nearestFire(10000);
-    if (nightFire) walkTo(world, nightFire.x - 78, nightFire.y + 16, { x: nightFire.x + 200, y: nightFire.y - 40 });
+    if (nightFire) walkTo(world, nightFire.x - 112, nightFire.y + 34, { x: nightFire.x + 200, y: nightFire.y - 40 });
     // Then let the wolves orbit until every one is inside the readable
     // part of the frame, near the firelight's edge, not behind a panel
     // or a pine. The wait is short and night-bound: the frame must be
